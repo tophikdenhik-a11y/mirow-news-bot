@@ -1,2 +1,15 @@
+# Английские (переводятся на русский)
 https://feeds.bbci.co.uk/news/world/rss.xml
 https://feeds.bbci.co.uk/news/business/rss.xml
+https://www.euronews.com/rss
+https://www.aljazeera.com/xml/rss/all.xml
+https://rss.dw.com/rdf/rss-en-all
+https://moxie.foxnews.com/google-publisher/latest.xml
+https://www.ms.now/feed
+https://tass.com/rss/v2.xml
+
+# Русские (перевод не нужен)
+https://meduza.io/rss/all
+https://ria.ru/export/rss2/index.xml?page_type=google_newsstand
+https://rssexport.rbc.ru/rbcnews/news/30/full.rss
+https://tass.ru/rss/v2.xml
