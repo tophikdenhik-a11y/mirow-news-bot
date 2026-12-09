@@ -1,5 +1,2 @@
-# Список источников: одна RSS-ссылка на строку.
-# Строки с решёткой игнорируются.
-
 https://feeds.bbci.co.uk/news/world/rss.xml
 https://feeds.bbci.co.uk/news/business/rss.xml
