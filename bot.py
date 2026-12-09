@@ -1,0 +1,272 @@
+import os
+import re
+import sys
+import json
+import time
+import html
+from urllib.parse import urlparse
+
+import feedparser
+import requests
+from deep_translator import GoogleTranslator
+
+# ============ НАСТРОЙКИ ============
+MAX_POSTS_PER_RUN = 8       # максимум постов за один запуск
+FIRST_RUN_POSTS = 3         # сколько постов в самый первый запуск
+PAUSE_SECONDS = 4           # пауза между постами
+SUMMARY_MAX_CHARS = 600     # длина описания новости
+KEYWORDS = []               # пример: ["fed", "inflation", "oil"]; пусто = все новости
+ONLY_TRANSLATED = True      # не публиковать, если перевод не получился
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+GLOSSARY = {                # исправления перевода
+    "Федеральная резервная система": "ФРС",
+    "Федеральная резервная служба": "ФРС",
+    "Федеральный резерв": "ФРС",
+    "Федеральный комитет по открытым рынкам": "FOMC",
+}
+# ===================================
+
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+CHANNEL_ID = os.environ.get("CHANNEL_ID", "").strip()
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+STATE_FILE = "posted.json"
+SOURCES_FILE = "sources.txt"
+USER_AGENT = "Mozilla/5.0 (compatible; NewsBot/1.0)"
+
+
+def load_sources():
+    urls = []
+    if not os.path.exists(SOURCES_FILE):
+        return urls
+    with open(SOURCES_FILE, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                urls.append(line)
+    return urls
+
+
+def load_state():
+    if not os.path.exists(STATE_FILE):
+        return None
+    try:
+        with open(STATE_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def save_state(seen_list):
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(seen_list[-10000:], f, ensure_ascii=False)
+
+
+def clean(text):
+    text = html.unescape(text or "")
+    text = re.sub(r"<[^>]+>", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def trim(text, limit):
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    pos = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+    if pos > limit // 2:
+        return cut[: pos + 1]
+    return cut.rstrip() + "…"
+
+
+def is_russian(text):
+    letters = re.findall(r"[A-Za-zА-Яа-яЁё]", text)
+    if not letters:
+        return True
+    cyr = re.findall(r"[А-Яа-яЁё]", text)
+    return len(cyr) / len(letters) > 0.5
+
+
+def apply_glossary(text):
+    for wrong, right in GLOSSARY.items():
+        text = text.replace(wrong, right)
+    return text
+
+
+def translate_gemini(title, summary):
+    prompt = (
+        "Переведи новость на русский язык для Telegram-канала о мировых событиях и рынках. "
+        "Переводи точно, ничего не добавляй от себя, названия компаний и имена оставляй узнаваемыми. "
+        "Ответ строго в формате:\n"
+        "ЗАГОЛОВОК: <перевод заголовка>\n"
+        "ТЕКСТ: <перевод текста, либо пусто, если текста нет>\n\n"
+        f"Заголовок: {title}\nТекст: {summary}"
+    )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+    for attempt in range(4):
+        try:
+            r = requests.post(
+                url,
+                headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
+                json={
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {"temperature": 0.2},
+                },
+                timeout=60,
+            )
+        except Exception as e:
+            print(f"gemini network error: {e}")
+            time.sleep(5)
+            continue
+        if r.status_code == 200:
+            try:
+                out = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+            except Exception:
+                print("gemini: пустой ответ")
+                return None
+            if "ЗАГОЛОВОК:" not in out:
+                return None
+            head, _, body = out.partition("ТЕКСТ:")
+            return head.replace("ЗАГОЛОВОК:", "").strip(), body.strip()
+        if r.status_code in (429, 500, 503):
+            print(f"gemini {r.status_code}, жду")
+            time.sleep(20 * (attempt + 1))
+            continue
+        print(f"gemini error {r.status_code}: {r.text[:200]}")
+        return None
+    return None
+
+
+def translate_google(text):
+    if not text:
+        return ""
+    try:
+        return GoogleTranslator(source="auto", target="ru").translate(text) or text
+    except Exception as e:
+        print(f"google translate error: {str(e)[:80]}")
+        return text
+
+
+def translate_post(title, summary):
+    """Возвращает (заголовок, текст, удалось_ли_перевести)."""
+    if is_russian(title):
+        return title, summary, True
+    if GEMINI_KEY:
+        res = translate_gemini(title, summary)
+        if res and is_russian(res[0]):
+            return apply_glossary(res[0]), apply_glossary(res[1]), True
+    t = translate_google(title)
+    s = translate_google(summary) if summary else ""
+    return apply_glossary(t), apply_glossary(s), is_russian(t)
+
+
+def esc(text):
+    return html.escape(text, quote=True)
+
+
+def fetch_entries(url):
+    result = []
+    feed = feedparser.parse(url, agent=USER_AGENT)
+    if feed.bozo and not feed.entries:
+        print(f"Не удалось прочитать: {url}")
+        return result
+    source = clean(feed.feed.get("title", "")) or urlparse(url).netloc
+    source = trim(source, 40)
+    for e in feed.entries:
+        link = e.get("link")
+        title = clean(e.get("title", ""))
+        if not link or not title:
+            continue
+        summary = clean(e.get("summary") or e.get("description") or "")
+        ts_struct = e.get("published_parsed") or e.get("updated_parsed")
+        ts = time.mktime(ts_struct) if ts_struct else time.time()
+        result.append(
+            {"id": link, "title": title, "summary": summary, "source": source, "link": link, "ts": ts}
+        )
+    return result
+
+
+def passes_filter(entry):
+    if not KEYWORDS:
+        return True
+    haystack = (entry["title"] + " " + entry["summary"]).lower()
+    return any(k.lower() in haystack for k in KEYWORDS)
+
+
+def send(entry):
+    summary = trim(entry["summary"], SUMMARY_MAX_CHARS)
+    title, summary, ok = translate_post(entry["title"], summary)
+    if not ok and ONLY_TRANSLATED:
+        print(f"Перевод не получился, пропускаю до следующего раза: {entry['title'][:60]}")
+        return False
+    if summary.strip().lower() == title.strip().lower():
+        summary = ""
+
+    parts = [f"<b>{esc(title)}</b>"]
+    if summary:
+        parts.append(esc(summary))
+    parts.append(f'<a href="{esc(entry["link"])}">Источник: {esc(entry["source"])}</a>')
+    text = "\n\n".join(parts)
+
+    for _ in range(3):
+        r = requests.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+            data={"chat_id": CHANNEL_ID, "text": text, "parse_mode": "HTML"},
+            timeout=30,
+        )
+        if r.status_code == 200:
+            return True
+        if r.status_code == 429:
+            wait = r.json().get("parameters", {}).get("retry_after", 10)
+            time.sleep(wait + 1)
+            continue
+        print(f"Telegram error {r.status_code}: {r.text[:200]}")
+        return False
+    return False
+
+
+def main():
+    if not BOT_TOKEN or not CHANNEL_ID:
+        print("Не заданы секреты BOT_TOKEN и CHANNEL_ID")
+        sys.exit(1)
+    if not GEMINI_KEY:
+        print("Внимание: GEMINI_API_KEY не задан, перевод через Google может не работать")
+
+    sources = load_sources()
+    if not sources:
+        print("В sources.txt нет источников")
+        return
+
+    state = load_state()
+    first_run = state is None
+    seen_list = state or []
+    seen = set(seen_list)
+
+    entries = {}
+    for url in sources:
+        try:
+            for e in fetch_entries(url):
+                entries.setdefault(e["id"], e)
+        except Exception as ex:
+            print(f"Ошибка источника {url}: {ex}")
+
+    fresh = [e for e in entries.values() if e["id"] not in seen]
+    candidates = sorted([e for e in fresh if passes_filter(e)], key=lambda x: x["ts"], reverse=True)
+    limit = FIRST_RUN_POSTS if first_run else MAX_POSTS_PER_RUN
+    to_post = candidates[:limit]
+
+    failed = set()
+    for entry in reversed(to_post):  # публикуем от старых к новым
+        if send(entry):
+            print(f"Опубликовано: {entry['title'][:80]}")
+        else:
+            failed.add(entry["id"])
+        time.sleep(PAUSE_SECONDS)
+
+    for e in fresh:
+        if e["id"] not in failed:
+            seen_list.append(e["id"])
+    save_state(seen_list)
+    print(f"Готово. Опубликовано: {len(to_post) - len(failed)}, новых найдено: {len(fresh)}")
+
+
+if __name__ == "__main__":
+    main()
