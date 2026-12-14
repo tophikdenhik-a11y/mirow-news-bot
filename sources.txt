@@ -9,7 +9,7 @@ https://www.ms.now/feed
 https://tass.com/rss/v2.xml
 https://www.wto.org/library/rss/latest_news_e.xml | ВТО
 https://news.google.com/rss/search?q=when:1d+site:imf.org&hl=en-US&gl=US&ceid=US:en | МВФ
-https://news.google.com/rss/search?q=when:1d+site:worldbank.org&hl=en-US&gl=US&ceid=US:en | Всемирный банк
+# https://news.google.com/rss/search?q=when:1d+site:worldbank.org&hl=en-US&gl=US&ceid=US:en | Всемирный банк
 
 # Русские (перевод не нужен)
 https://meduza.io/rss/all
