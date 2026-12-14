@@ -1,18 +1,18 @@
 # Английские (переводятся на русский)
-https://feeds.bbci.co.uk/news/world/rss.xml
-https://feeds.bbci.co.uk/news/business/rss.xml
-https://www.euronews.com/rss
-https://www.aljazeera.com/xml/rss/all.xml
-https://rss.dw.com/rdf/rss-en-all
-https://moxie.foxnews.com/google-publisher/latest.xml
-https://www.ms.now/feed
-https://tass.com/rss/v2.xml
+https://feeds.bbci.co.uk/news/world/rss.xml | BBC
+https://feeds.bbci.co.uk/news/business/rss.xml | BBC
+https://www.euronews.com/rss | Euronews
+https://www.aljazeera.com/xml/rss/all.xml | Al Jazeera
+https://rss.dw.com/rdf/rss-en-all | Deutsche Welle
+https://moxie.foxnews.com/google-publisher/latest.xml | Fox News
+https://www.ms.now/feed | MS NOW
+https://tass.com/rss/v2.xml | ТАСС
 https://www.wto.org/library/rss/latest_news_e.xml | ВТО
 https://news.google.com/rss/search?q=when:1d+site:imf.org&hl=en-US&gl=US&ceid=US:en | МВФ
 # https://news.google.com/rss/search?q=when:1d+site:worldbank.org&hl=en-US&gl=US&ceid=US:en | Всемирный банк
 
 # Русские (перевод не нужен)
-https://meduza.io/rss/all
-https://ria.ru/export/rss2/index.xml?page_type=google_newsstand
-https://rssexport.rbc.ru/rbcnews/news/30/full.rss
-https://tass.ru/rss/v2.xml
+https://meduza.io/rss/all | Медуза
+https://ria.ru/export/rss2/index.xml?page_type=google_newsstand | РИА Новости
+https://rssexport.rbc.ru/rbcnews/news/30/full.rss | РБК
+https://tass.ru/rss/v2.xml | ТАСС
