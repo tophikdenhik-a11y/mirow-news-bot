@@ -1,4 +1,4 @@
-# Английские (переводятся на русский)
+L# Английские (переводятся на русский)
 https://feeds.bbci.co.uk/news/world/rss.xml | BBC
 https://feeds.bbci.co.uk/news/business/rss.xml | BBC
 https://www.euronews.com/rss | Euronews
@@ -9,7 +9,9 @@ https://tass.com/rss/v2.xml | ТАСС
 https://www.wto.org/library/rss/latest_news_e.xml | ВТО
 https://news.google.com/rss/search?q=when:1d+site:imf.org&hl=en-US&gl=US&ceid=US:en | МВФ
 https://www.bloomberg.com/feeds/news.rss | Bloomberg
-https://news.google.com/rss/search?q=when:1d+site:apnews.com&hl=en-US&gl=US&ceid=US:en | AP
+https://flipboard.com/@associatedpress/top-stories-u7govdf1z.rss | AP
+https://flipboard.com/@associatedpress/international-news-miluvhmaz.rss | AP
+# https://news.google.com/rss/search?q=when:1d+site:apnews.com&hl=en-US&gl=US&ceid=US:en | AP
 https://news.google.com/rss/search?q=when:1d+site:reuters.com&hl=en-US&gl=US&ceid=US:en | Reuters
 https://news.google.com/rss/search?q=when:1d+site:english.news.cn&hl=en-US&gl=US&ceid=US:en | Синьхуа
 
